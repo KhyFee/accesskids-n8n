@@ -1,0 +1,74 @@
+[
+  {
+    "timestamp": "2026-07-15T05:42:47.702-04:00",
+    "phraseId": "hurt",
+    "phraseText": "I am hurt",
+    "priority": "high",
+    "notified": true,
+    "loggedToDisk": false,
+    "logError": "Module 'fs' is disallowed [line 23]"
+  },
+  {
+    "timestamp": "2026-07-15T05:42:49.354-04:00",
+    "phraseId": "bathroom",
+    "phraseText": "I need the bathroom",
+    "priority": "high",
+    "notified": true,
+    "loggedToDisk": false,
+    "logError": "Module 'fs' is disallowed [line 23]"
+  },
+  {
+    "timestamp": "2026-07-15T05:42:51.043-04:00",
+    "phraseId": "water",
+    "phraseText": "I want water",
+    "priority": "normal",
+    "notified": true,
+    "loggedToDisk": false,
+    "logError": "Module 'fs' is disallowed [line 23]"
+  },
+  {
+    "timestamp": "2026-07-15T05:42:52.676-04:00",
+    "phraseId": "yes",
+    "phraseText": "Yes",
+    "priority": "normal",
+    "notified": true,
+    "loggedToDisk": false,
+    "logError": "Module 'fs' is disallowed [line 23]"
+  },
+  {
+    "timestamp": "2026-07-15T05:42:54.870-04:00",
+    "phraseId": "hungry",
+    "phraseText": "I am hungry",
+    "priority": "normal",
+    "notified": true,
+    "loggedToDisk": false,
+    "logError": "Module 'fs' is disallowed [line 23]"
+  },
+  {
+    "timestamp": "2026-07-15T05:42:56.567-04:00",
+    "phraseId": "help",
+    "phraseText": "I need help",
+    "priority": "high",
+    "notified": true,
+    "loggedToDisk": false,
+    "logError": "Module 'fs' is disallowed [line 23]"
+  },
+  {
+    "timestamp": "2026-07-15T05:42:58.248-04:00",
+    "phraseId": "tired",
+    "phraseText": "I am tired",
+    "priority": "normal",
+    "notified": true,
+    "loggedToDisk": false,
+    "logError": "Module 'fs' is disallowed [line 23]"
+  },
+  {
+    "timestamp": "2026-07-15T05:43:00.407-04:00",
+    "phraseId": "no",
+    "phraseText": "No",
+    "priority": "normal",
+    "notified": true,
+    "loggedToDisk": false,
+    "logError": "Module 'fs' is disallowed [line 23]"
+  }
+]

@@ -1,0 +1,154 @@
+{
+  "name": "AccessKids - Quick Phrase Handler",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "quick-phrase",
+        "responseMode": "onReceived",
+        "responseData": "{\"status\":\"received\"}",
+        "options": {}
+      },
+      "id": "a1b1c1d1-0001-4000-8000-000000000001",
+      "name": "Webhook - Phrase Tapped",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 400],
+      "webhookId": "quick-phrase-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ [\"bathroom\",\"hurt\",\"help\"].includes($json.body.phraseId) }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "a1b1c1d1-0002-4000-8000-000000000002",
+      "name": "Priority Check (IF)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [480, 400],
+      "notes": "True = high priority (bathroom/hurt/help), False = normal priority. Both branches converge on Map Phrase Details, which does the actual phraseId -> text/priority lookup; this node's job is just to demonstrate priority-based routing per the v1 spec."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "phraseId",
+              "type": "string",
+              "value": "={{ $json.body.phraseId }}"
+            },
+            {
+              "id": "f2",
+              "name": "phraseText",
+              "type": "string",
+              "value": "={{ ({hungry:\"I am hungry\", bathroom:\"I need the bathroom\", hurt:\"I am hurt\", tired:\"I am tired\", water:\"I want water\", help:\"I need help\", yes:\"Yes\", no:\"No\"})[$json.body.phraseId] }}"
+            },
+            {
+              "id": "f3",
+              "name": "priority",
+              "type": "string",
+              "value": "={{ ({hungry:\"normal\", bathroom:\"high\", hurt:\"high\", tired:\"normal\", water:\"normal\", help:\"high\", yes:\"normal\", no:\"normal\"})[$json.body.phraseId] }}"
+            },
+            {
+              "id": "f4",
+              "name": "receivedAt",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b1c1d1-0003-4000-8000-000000000003",
+      "name": "Map Phrase Details",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [760, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ntfy.sh/accesskids-alerts",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain",
+        "body": "={{ $json.phraseText }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Title",
+              "value": "=AccessKids alert ({{ $json.priority }})"
+            },
+            {
+              "name": "Priority",
+              "value": "={{ $json.priority === \"high\" ? \"urgent\" : \"default\" }}"
+            },
+            {
+              "name": "Tags",
+              "value": "children_crossing"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b1c1d1-0004-4000-8000-000000000004",
+      "name": "Notify Caregiver (ntfy.sh)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1040, 400],
+      "onError": "continueRegularOutput",
+      "notesInFlow": true,
+      "notes": "Fallback: onError=continueRegularOutput ensures that if ntfy.sh is unreachable, the workflow still proceeds to log the event instead of failing silently."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Read the mapped fields from 'Map Phrase Details' directly -- by this point\n// $json holds the ntfy.sh HTTP response, not the original phrase data.\nconst mapped = $('Map Phrase Details').item.json;\nconst notifyResult = $json;\nconst notified = !(notifyResult.error || notifyResult.errorMessage);\n\nconst entry = {\n  timestamp: mapped.receivedAt,\n  phraseId: mapped.phraseId,\n  phraseText: mapped.phraseText,\n  priority: mapped.priority,\n  notified,\n};\n\n// Writing to disk needs the 'fs' builtin, which many n8n instances disallow\n// in the Code node sandbox by default (NODE_FUNCTION_ALLOW_BUILTIN=fs to\n// enable it). Try it, but never let a locked-down sandbox break the event\n// from being captured -- the entry is always returned as this node's output\n// either way.\nlet loggedToDisk = false;\nlet logError = null;\ntry {\n  const fs = require('fs');\n  const path = require('path');\n  const os = require('os');\n  const logPath = process.env.ACCESSKIDS_LOG_PATH || path.join(os.homedir(), '.accesskids', 'quick-phrase-log.jsonl');\n  fs.mkdirSync(path.dirname(logPath), { recursive: true });\n  fs.appendFileSync(logPath, JSON.stringify(entry) + '\\n');\n  loggedToDisk = true;\n} catch (err) {\n  logError = err.message;\n}\n\nreturn { json: { ...entry, loggedToDisk, logError } };"
+      },
+      "id": "a1b1c1d1-0005-4000-8000-000000000005",
+      "name": "Log Event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1320, 400],
+      "onError": "continueRegularOutput",
+      "notes": "Attempts to append to a local JSON-lines file; requires NODE_FUNCTION_ALLOW_BUILTIN=fs,path,os on the n8n instance. If that's not set (common on locked-down instances), the event is still captured and returned as this node's output -- see README for a Google Sheets swap-in if you need real persistence without that env var."
+    }
+  ],
+  "connections": {
+    "Webhook - Phrase Tapped": {
+      "main": [
+        [
+          { "node": "Priority Check (IF)", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Priority Check (IF)": {
+      "main": [
+        [ { "node": "Map Phrase Details", "type": "main", "index": 0 } ],
+        [ { "node": "Map Phrase Details", "type": "main", "index": 0 } ]
+      ]
+    },
+    "Map Phrase Details": {
+      "main": [
+        [ { "node": "Notify Caregiver (ntfy.sh)", "type": "main", "index": 0 } ]
+      ]
+    },
+    "Notify Caregiver (ntfy.sh)": {
+      "main": [
+        [ { "node": "Log Event", "type": "main", "index": 0 } ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>AccessKids — Quick Phrases</title>
+<style>
+  :root {
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: #0b0b0f;
+    font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  header {
+    padding: 16px 20px 8px;
+    color: #ffffff;
+  }
+  header h1 {
+    margin: 0 0 4px;
+    font-size: 22px;
+  }
+  #status {
+    font-size: 15px;
+    min-height: 22px;
+    color: #d1d5db;
+  }
+  #status.ok { color: #86efac; }
+  #status.err { color: #fca5a5; }
+
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 14px;
+    padding: 14px 20px 20px;
+  }
+
+  button.phrase {
+    all: unset;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 120px;
+    min-width: 64px;
+    padding: 18px 10px;
+    border-radius: 18px;
+    border: 4px solid rgba(255,255,255,0.15);
+    color: #ffffff;
+    text-align: center;
+    transition: transform 0.08s ease, filter 0.15s ease, box-shadow 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  button.phrase .icon {
+    font-size: 40px;
+    line-height: 1;
+  }
+  button.phrase .label {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  button.phrase:focus-visible {
+    outline: 4px solid #ffffff;
+    outline-offset: 3px;
+  }
+  button.phrase.tapped {
+    transform: scale(0.94);
+    filter: brightness(1.35);
+    box-shadow: 0 0 0 6px rgba(255,255,255,0.35);
+  }
+
+  /* WCAG AA: each color below carries a >=4.5:1 contrast ratio against white text */
+  #btn-hungry  { background: #B45309; } /* amber-700 */
+  #btn-bathroom{ background: #047857; } /* emerald-700 */
+  #btn-hurt    { background: #B91C1C; } /* red-700 */
+  #btn-tired   { background: #6D28D9; } /* violet-700 */
+  #btn-water   { background: #1D4ED8; } /* blue-700 */
+  #btn-help    { background: #0F766E; } /* teal-700 */
+  #btn-yes     { background: #15803D; } /* green-700 */
+  #btn-no      { background: #7F1D1D; } /* red-900 */
+
+  footer {
+    padding: 10px 20px 18px;
+  }
+  .config {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .config label {
+    color: #9ca3af;
+    font-size: 13px;
+  }
+  .config input {
+    flex: 1;
+    min-width: 220px;
+    font-size: 15px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 2px solid #374151;
+    background: #111827;
+    color: #f9fafb;
+  }
+  .config button {
+    all: unset;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 16px;
+    border-radius: 10px;
+    background: #374151;
+    color: #f9fafb;
+  }
+  .config button:hover { background: #4b5563; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Tap what you need</h1>
+    <div id="status" role="status" aria-live="polite">Ready.</div>
+  </header>
+
+  <main id="grid" aria-label="Quick phrases">
+    <!-- Buttons are rendered by JS from the PHRASES list below -->
+  </main>
+
+  <footer>
+    <div class="config">
+      <label for="webhookUrl">n8n webhook URL:</label>
+      <input id="webhookUrl" type="url" placeholder="http://localhost:5678/webhook/quick-phrase" autocomplete="off">
+      <button id="saveWebhook" type="button">Save</button>
+    </div>
+  </footer>
+
+<script>
+  // Each phrase maps to a phraseId sent to n8n, the words spoken locally via
+  // Web Speech API, and a priority label mirrored in the n8n Switch node.
+  const PHRASES = [
+    { id: "hungry",   icon: "🍽️", label: "Hungry",   speak: "I am hungry",        priority: "normal" },
+    { id: "bathroom", icon: "🚽", label: "Bathroom", speak: "I need the bathroom", priority: "high"   },
+    { id: "hurt",     icon: "🤕", label: "Hurt",      speak: "I am hurt",          priority: "high"   },
+    { id: "tired",    icon: "😴", label: "Tired",     speak: "I am tired",         priority: "normal" },
+    { id: "water",    icon: "💧", label: "Water",     speak: "I want water",       priority: "normal" },
+    { id: "help",     icon: "🆘", label: "Help",      speak: "I need help",        priority: "high"   },
+    { id: "yes",      icon: "👍", label: "Yes",       speak: "Yes",                priority: "normal" },
+    { id: "no",       icon: "👎", label: "No",        speak: "No",                 priority: "normal" },
+  ];
+
+  const DEFAULT_WEBHOOK = "http://localhost:5678/webhook/quick-phrase";
+  const statusEl = document.getElementById("status");
+  const webhookInput = document.getElementById("webhookUrl");
+  const grid = document.getElementById("grid");
+
+  webhookInput.value = localStorage.getItem("accesskids_webhook_url") || DEFAULT_WEBHOOK;
+
+  document.getElementById("saveWebhook").addEventListener("click", () => {
+    localStorage.setItem("accesskids_webhook_url", webhookInput.value.trim());
+    setStatus("Webhook URL saved.", "ok");
+  });
+
+  function setStatus(msg, kind) {
+    statusEl.textContent = msg;
+    statusEl.className = kind || "";
+  }
+
+  function speak(text) {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.rate = 0.95;
+    window.speechSynthesis.speak(utter);
+  }
+
+  async function sendWebhook(phrase) {
+    const url = (localStorage.getItem("accesskids_webhook_url") || DEFAULT_WEBHOOK).trim();
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phraseId: phrase.id }),
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      setStatus("Sent: " + phrase.label, "ok");
+    } catch (err) {
+      // The phrase was already spoken locally above, so a webhook failure
+      // never means the child goes unheard -- it just means the caregiver
+      // notification/log may not have gone through.
+      setStatus("Spoken locally. Caregiver notification failed: " + err.message, "err");
+    }
+  }
+
+  function tap(phrase, btn) {
+    btn.classList.add("tapped");
+    setTimeout(() => btn.classList.remove("tapped"), 180);
+    speak(phrase.speak);
+    setStatus("Sending “" + phrase.label + "”…");
+    sendWebhook(phrase);
+  }
+
+  PHRASES.forEach((phrase) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "phrase";
+    btn.id = "btn-" + phrase.id;
+    btn.setAttribute("aria-label", phrase.label);
+    btn.innerHTML =
+      '<span class="icon" aria-hidden="true">' + phrase.icon + '</span>' +
+      '<span class="label">' + phrase.label + '</span>';
+    btn.addEventListener("click", () => tap(phrase, btn));
+    grid.appendChild(btn);
+  });
+</script>
+</body>
+</html>
