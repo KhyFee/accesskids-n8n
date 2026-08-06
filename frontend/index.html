@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AccessKids — Quick Phrases</title>
 <style>
   :root {
@@ -82,6 +82,10 @@
     filter: brightness(1.35);
     box-shadow: 0 0 0 6px rgba(255,255,255,0.35);
   }
+  @media (prefers-reduced-motion: reduce) {
+    button.phrase { transition: none; }
+    button.phrase.tapped { transform: none; }
+  }
 
   /* WCAG AA: each color below carries a >=4.5:1 contrast ratio against white text */
   #btn-hungry  { background: #B45309; } /* amber-700 */
@@ -127,6 +131,14 @@
     color: #f9fafb;
   }
   .config button:hover { background: #4b5563; }
+  .config button:focus-visible {
+    outline: 3px solid #ffffff;
+    outline-offset: 2px;
+  }
+  .config input:focus-visible {
+    outline: 3px solid #ffffff;
+    outline-offset: 2px;
+  }
 </style>
 </head>
 <body>
@@ -217,7 +229,7 @@
     btn.type = "button";
     btn.className = "phrase";
     btn.id = "btn-" + phrase.id;
-    btn.setAttribute("aria-label", phrase.label);
+    btn.setAttribute("aria-label", phrase.speak);
     btn.innerHTML =
       '<span class="icon" aria-hidden="true">' + phrase.icon + '</span>' +
       '<span class="label">' + phrase.label + '</span>';
